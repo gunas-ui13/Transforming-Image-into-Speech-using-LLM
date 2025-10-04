@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🖼️ AI Image-to-Story Converter</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🖼️ AI Image-to-Story Converter</h1>
+            <p>Transform your images into magical stories with AI</p>
+        </div>
+
+        <div class="main-content">
+            <div class="upload-section">
+                <h2>Upload Your Image</h2>
+                <p>Drag and drop an image or click to browse</p>
+                
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">Drop your image here</div>
+                    <div class="upload-subtext">or click to browse files</div>
+                    <input type="file" id="fileInput" class="file-input" accept="image/*">
+                </div>
+            </div>
+
+            <div class="preview-section" id="previewSection">
+                <h3>Image Preview</h3>
+                <img id="imagePreview" class="image-preview" alt="Preview">
+                <button class="process-btn" id="processBtn">✨ Generate Story</button>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>AI is working its magic... Please wait</p>
+            </div>
+
+            <div class="results-section" id="resultsSection">
+                <div class="result-card">
+                    <h3>📸 Generated Image Scenario</h3>
+                    <p id="scenarioText"></p>
+                </div>
+
+                <div class="result-card">
+                    <h3>📖 Generated Story</h3>
+                    <p id="storyText"></p>
+                </div>
+
+                <div class="result-card">
+                    <h3>🎵 Story Audio</h3>
+                    <audio id="audioPlayer" class="audio-player" controls>
+                        Your browser does not support the audio element.
+                    </audio>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Created with ❤️ by Gurpreet Kaur | Powered by AI</p>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
