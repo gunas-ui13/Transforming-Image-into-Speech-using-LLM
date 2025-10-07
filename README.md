@@ -1,4 +1,4 @@
-# 🖼️Transfoeming Image into Speech using GENAI and LLM 🌟♨️
+# 🖼️Transforming Image into Speech using GENAI and LLM 🌟♨️
 AI tool that generates an Audio short story based on the context of an uploaded image by prompting a GenAI LLM model, Hugging Face AI models together with OpenAI &amp; LangChain. Deployed on Streamlit & Hugging Space Cloud Separately.
 
 # Transforming Images into Speech using LLM
