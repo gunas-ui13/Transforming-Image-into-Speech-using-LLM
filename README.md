@@ -106,8 +106,3 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 * [Hugging Face](https://huggingface.co/)
 * Python OCR libraries (like `pytesseract`)
 * TTS libraries (like `pyttsx3` or `gTTS`)
-
-#### Follow me on [![LinkedIn](https://img.shields.io/badge/linkedin-%230077B5.svg?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/gurpreetkaurjethra/) &nbsp; [![GitHub](https://img.shields.io/badge/github-%23121011.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.com/GURPREETKAURJETHRA/)
-
----
-"# Image-to-speech" 
