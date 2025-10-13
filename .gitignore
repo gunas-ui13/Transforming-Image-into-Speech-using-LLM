@@ -15,3 +15,4 @@ venv/
 # VS Code settings (optional)
 .vscode/
 ".env" 
+env/`n__pycache__/`n*.pyc`n*.log`n.env`nusers.db
