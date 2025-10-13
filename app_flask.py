@@ -22,6 +22,12 @@ HUGGINGFACE_API_TOKEN = os.getenv("HUGGINGFACE_API_TOKEN")
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "your-secret-key-change-this")
+
+# Cookie/session hardening suitable for HTTPS deployments
+app.config.setdefault('SESSION_COOKIE_HTTPONLY', True)
+app.config.setdefault('SESSION_COOKIE_SAMESITE', 'Lax')
+app.config.setdefault('SESSION_COOKIE_SECURE', True)  # sent only over HTTPS
+
 CORS(app)
 
 # Database initialization
@@ -81,9 +87,12 @@ def authenticate_user(username, password):
     return None
 
 def login_required(f):
-    """Decorator to require login for protected routes"""
+    """Decorator to require login; for API routes return 401 JSON instead of HTML redirect."""
     def decorated_function(*args, **kwargs):
         if 'user_id' not in session:
+            # For API endpoints, return JSON 401 so fetch() can handle it
+            if request.path.startswith('/api/'):
+                return jsonify({'success': False, 'error': 'Unauthorized'}), 401
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     decorated_function.__name__ = f.__name__
@@ -428,5 +437,10 @@ def health_check():
 if __name__ == '__main__':
     if not HUGGINGFACE_API_TOKEN:
         print("Warning: HUGGINGFACE_API_TOKEN not found in environment variables")
-    
-    app.run(debug=True, host='0.0.0.0', port=5000)
+
+    # Read PORT/DEBUG from environment for deployment platforms (Render/Heroku/Railway)
+    port = int(os.environ.get('PORT', '5000'))
+    debug_env = os.environ.get('FLASK_DEBUG', '1')
+    debug = debug_env == '1' or debug_env.lower() == 'true'
+
+    app.run(host='0.0.0.0', port=port, debug=debug)
