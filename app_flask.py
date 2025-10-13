@@ -159,20 +159,21 @@ def generate_story_from_text(scenario: str) -> str:
         story_generator = pipeline("text-generation", model="gpt2")
 
         prompt = (
-            f"Write a very gentle and positive bedtime story for kids, based on this description:\n\n"
+            f"Create a gentle, positive, kid-safe story for children under 10 based on this image description:\n\n"
             f"{safe_scenario}\n\n"
-            f"Make it calm, positive, and magical. Write exactly 2 short paragraphs. "
-            f"First paragraph should describe the happy scene and characters. "
-            f"Second paragraph should describe the magical adventure and happy ending. "
-            f"Use only positive words like: happy, joyful, magical, wonderful, friendly, kind, "
-            f"beautiful, bright, colorful, fun, exciting, peaceful, gentle, loving, caring. "
-            f"End with a peaceful bedtime closing such as 'sweet dreams', 'the stars watched over them', "
-            f"or 'they slept happily'.\n\nStory:"
+            f"Requirements:\n"
+            f"- Write exactly 3 short paragraphs.\n"
+            f"- Paragraph 1: introduce the happy scene and friendly characters related to the description.\n"
+            f"- Paragraph 2: include a simple, age-appropriate STEM fact or concept connected to the scene (e.g., nature, space, animals, simple physics, numbers, shapes, health, computers) and explain it in kid-friendly words.\n"
+            f"- Paragraph 3: show a wholesome outcome or lesson that can help in school or everyday life, ending with a cozy closing.\n"
+            f"Use only positive, age-appropriate words. Avoid scary, violent, or sad themes.\n"
+            f"End with a peaceful bedtime closing such as 'sweet dreams', 'the stars watched over them', or 'they slept happily'.\n\n"
+            f"Story:"
         )
 
         result = story_generator(
             prompt,
-            max_new_tokens=200,
+            max_new_tokens=240,
             temperature=0.7,
             top_p=0.9,
             do_sample=True,
@@ -196,18 +197,27 @@ def generate_story_from_text(scenario: str) -> str:
             if not re.search(r"(sweet dreams|stars|peacefully|happily)", story, re.IGNORECASE):
                 story += " The stars twinkled above as everyone rested peacefully."
 
-            # Format into 2 paragraphs
+            # Clean, filter, and enforce 3 paragraphs
             story = make_story_kid_friendly(story.strip())
             sentences = re.split(r'(?<=[.!?])\s+', story)
-            
-            # Create 2 paragraphs
-            if len(sentences) >= 4:
-                mid_point = len(sentences) // 2
-                para1 = " ".join(sentences[:mid_point])
-                para2 = " ".join(sentences[mid_point:])
-                story = f"{para1}\n\n{para2}"
+            sentences = [s.strip() for s in sentences if s.strip()]
+
+            # Split sentences into 3 roughly equal paragraphs
+            if len(sentences) >= 6:
+                third = max(2, len(sentences) // 3)
+                para1 = " ".join(sentences[:third])
+                para2 = " ".join(sentences[third:2*third])
+                para3 = " ".join(sentences[2*third:])
+                story = f"{para1}\n\n{para2}\n\n{para3}"
+            elif len(sentences) >= 3:
+                para1 = " ".join(sentences[:1])
+                para2 = " ".join(sentences[1:2])
+                para3 = " ".join(sentences[2:])
+                story = f"{para1}\n\n{para2}\n\n{para3}"
             else:
-                story = story
+                # Ensure at least 3 short paragraphs by duplicating if needed
+                base = " ".join(sentences) if sentences else "A happy day with friends."
+                story = f"{base}\n\n{base}\n\n{base}"
 
             return story
         else:
@@ -222,20 +232,53 @@ def generate_speech_from_text(text: str) -> bytes:
     Convert story text to speech and return audio bytes.
     """
     try:
-        tts = gTTS(text)
+        tts = gTTS(text=text, lang='en', slow=False)
         audio_buffer = io.BytesIO()
-        tts.save(audio_buffer, format='mp3')
+        tts.write_to_fp(audio_buffer)
         audio_buffer.seek(0)
         return audio_buffer.getvalue()
     except Exception as e:
         print(f"❌ Exception during audio generation: {e}")
         return None
 
+# ========== Title Generation ==========
+def generate_title(scenario: str, story: str) -> str:
+    """Generate a short, cheerful, single-line title from scenario/story."""
+    try:
+        # Prefer a few key cheerful words from scenario
+        base = scenario.strip()
+        base = re.sub(r"[^A-Za-z0-9\s]", "", base)
+        words = base.split()
+        if len(words) >= 2:
+            title = " ".join(words[:6])
+        else:
+            # Fallback: first sentence of story
+            first_sentence = re.split(r'(?<=[.!?])\s+', story.strip())[0]
+            title = re.sub(r"[^A-Za-z0-9\s]", "", first_sentence)
+        # Ensure title is concise and title-cased
+        title = title[:60].strip()
+        title = title if title else "A Happy Little Adventure"
+        return title.title()
+    except Exception:
+        return "A Happy Little Adventure"
+
+_captioner = None
+
+def _get_image_captioner():
+    """Lazily initialize a lightweight image captioning pipeline (BLIP base)."""
+    global _captioner
+    if _captioner is None:
+        try:
+            _captioner = pipeline("image-to-text", model="Salesforce/blip-image-captioning-base")
+        except Exception as e:
+            print(f"Failed to load captioning model, falling back to placeholder. Error: {e}")
+            _captioner = None
+    return _captioner
+
 # ========== Image Captioning ==========
 def generate_text_from_image(image_data) -> str:
     """
-    Generate text description from image using PIL.
-    For now, returning a placeholder. You can integrate BLIP/CLIP later.
+    Generate text description from image using PIL and BLIP (if available).
     """
     try:
         # Convert base64 to PIL Image
@@ -248,12 +291,23 @@ def generate_text_from_image(image_data) -> str:
             image = Image.open(io.BytesIO(image_bytes))
         else:
             image = Image.open(image_data)
-        
-        # Placeholder - you can replace this with actual BLIP captioning
-        return "A cheerful student sharing his books with friends in a sunny classroom."
+
+        captioner = _get_image_captioner()
+        if captioner is not None:
+            try:
+                captions = captioner(image)
+                if isinstance(captions, list) and len(captions) > 0 and 'generated_text' in captions[0]:
+                    raw_caption = captions[0]['generated_text']
+                    cleaned = clean_caption(raw_caption)
+                    return cleaned or "A bright and cheerful scene that kids would love"
+            except Exception as ce:
+                print(f"Captioning error, using fallback. Error: {ce}")
+
+        # Fallback caption
+        return "A cheerful student sharing knowledge with friends in a sunny classroom."
     except Exception as e:
         print(f"Error processing image: {e}")
-        return "A happy scene with friends enjoying their time together."
+        return "A happy, positive scene with friendly faces and bright colors."
 
 # ========== Routes ==========
 @app.route('/')
@@ -335,8 +389,11 @@ def process_image():
         # Generate scenario from image
         scenario = generate_text_from_image(image_data)
         
-        # Generate story from scenario
+        # Generate story from scenario (3 paragraphs)
         story = generate_story_from_text(scenario)
+        
+        # Generate a 1-line title
+        title = generate_title(scenario, story)
         
         # Generate audio from story
         audio_data = generate_speech_from_text(story)
@@ -347,6 +404,7 @@ def process_image():
             
             return jsonify({
                 'success': True,
+                'title': title,
                 'scenario': scenario,
                 'story': story,
                 'audio': audio_base64

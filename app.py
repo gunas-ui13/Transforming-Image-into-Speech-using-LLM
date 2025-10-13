@@ -1,4 +1,9 @@
 import os
+# Disable oneDNN custom ops and reduce TF info logs to avoid noisy startup messages.
+# Must be set before any library that may import TensorFlow/oneDNN (transformers, torch, etc.).
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")  # 0=ALL,1=INFO,2=WARNING,3=ERROR
+
 import time
 import re
 import tempfile

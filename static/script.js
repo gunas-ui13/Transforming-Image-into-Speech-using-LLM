@@ -18,6 +18,7 @@ class ImageStoryConverter {
         this.resultsSection = document.getElementById('resultsSection');
         this.scenarioText = document.getElementById('scenarioText');
         this.storyText = document.getElementById('storyText');
+        this.storyTitle = document.getElementById('storyTitle');
         this.audioPlayer = document.getElementById('audioPlayer');
         
         // Chatbot elements
@@ -243,18 +244,35 @@ class ImageStoryConverter {
                 headers: {
                     'Content-Type': 'application/json',
                 },
+                credentials: 'include',
                 body: JSON.stringify({
                     image: this.currentImageData
                 })
             });
 
+            // Detect auth redirects or non-JSON responses (e.g., redirected to login)
+            if (response.redirected || response.status === 401 || response.status === 403 || response.status === 302) {
+                this.showMessage('Your session expired. Please log in to continue.', 'error');
+                // Redirect to login page if available
+                setTimeout(() => {
+                    window.location.href = response.url && response.redirected ? response.url : '/login';
+                }, 800);
+                return;
+            }
+
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                this.showMessage('Unexpected server response. Please log in and try again.', 'error');
+                return;
+            }
+
             const data = await response.json();
 
-            if (data.success) {
+            if (data && data.success) {
                 this.displayResults(data);
                 this.showMessage('Story generated successfully!', 'success');
             } else {
-                this.showMessage(data.error || 'Failed to process image', 'error');
+                this.showMessage((data && data.error) || 'Failed to process image', 'error');
             }
         } catch (error) {
             console.error('Error:', error);
@@ -267,7 +285,21 @@ class ImageStoryConverter {
     displayResults(data) {
         // Display scenario and story text
         this.scenarioText.textContent = data.scenario;
-        this.storyText.textContent = data.story;
+        // Set title if present
+        if (data.title && this.storyTitle) {
+            this.storyTitle.textContent = data.title;
+        }
+        // Ensure 3-paragraph formatting in UI
+        if (typeof data.story === 'string') {
+            const parts = data.story.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
+            if (parts.length >= 3) {
+                this.storyText.innerHTML = parts.map(p => `<p class="story-text">${p}</p>`).join('');
+            } else {
+                this.storyText.textContent = data.story;
+            }
+        } else {
+            this.storyText.textContent = '';
+        }
         
         // Handle audio if available
         if (data.audio) {
